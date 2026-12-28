@@ -139,8 +139,7 @@ done, and why none of them needs a label, a gradient step or a second image.</p>
   <h3>How sharp the estimate is decides how far apart the extra views go</h3>
   <p class="lead">The same objective that gives the factor gives its curvature, and the curvature
   gives the width of a Gaussian surrogate. Views are placed at the quadrature nodes of that
-  surrogate, so a confident image is bracketed tightly and an ambiguous one wide. The width is not a
-  hyper-parameter; only the two clip bounds are.</p>
+  surrogate, so a confident image is bracketed tightly and an ambiguous one wide. TAC uses the clipped spacing for both neighboring scales and evaluates seven inputs per frame.</p>
   <div class="stage"><svg id="s3" viewBox="0 0 880 330" role="img"
     aria-label="The objective, its curvature, and the views placed at the quadrature nodes"></svg></div>
   <div class="cap" id="c3"></div>
@@ -150,11 +149,10 @@ done, and why none of them needs a label, a gradient step or a second image.</p>
 <div class="act">
   <h2>STEP 4 &middot; SDF</h2>
   <h3>Fuse the views, then let the layout of the plane settle the duplicates</h3>
-  <p class="lead">Boxes of one structure from several views are averaged with their confidences as
-  weights, and the fused confidence is divided by the number of views rather than by the size of the
-  cluster, so a box seen once is discounted against one confirmed by several. One box per structure
-  is then chosen under a prior on where structures sit relative to each other. The loser is
-  down-weighted, never deleted.</p>
+  <p class="lead">Weighted boxes fusion averages box coordinates by confidence and discounts
+  clusters supported by few detections. The layout prior scores candidates for each structure.
+  Its slots allow multiple instances when observed in training. Unassigned boxes retain a
+  fraction of their original score.</p>
   <div class="stage"><svg id="s4" viewBox="0 0 880 320" role="img"
     aria-label="Weighted box fusion followed by resolution under a pairwise layout prior"></svg></div>
   <div class="cap" id="c4"></div>
@@ -164,8 +162,9 @@ done, and why none of them needs a label, a gradient step or a second image.</p>
 <div class="act">
   <h2>AND ON A REAL FRAME</h2>
   <h3>The same four steps, on images from the target test splits</h3>
-  <p class="lead">Colored boxes are what the frozen detector actually produced. A structure counts as
-  recovered when a box of its class overlaps the annotation by at least half.</p>
+  <p class="lead">These examples use TAC-Refine. At a score threshold of 0.3, a match requires
+  the same class and an intersection over union of at least 0.5. The paper uses a display threshold
+  of 0.5, giving five matches in the first cardiac image compared with seven here.</p>
   <div class="stagebox">
     <svg id="view" viewBox="0 0 900 600" preserveAspectRatio="xMidYMid meet" role="img"
          aria-label="A fetal ultrasound frame being canonicalized and re-detected"></svg>
@@ -180,18 +179,18 @@ done, and why none of them needs a label, a gradient step or a second image.</p>
   <p class="meta" id="vmeta"></p>
 </div>
 
-<h3 style="margin:46px 0 8px">What it buys</h3>
+<h3 style="margin:46px 0 8px">Mean test AP</h3>
 <div class="scroll"><table id="res">
-  <thead><tr><th>setting</th><th>source model</th><th>TAC-7</th><th>gain</th></tr></thead>
+  <thead><tr><th>setting</th><th>Source</th><th>TAC (7 passes)</th></tr></thead>
   <tbody></tbody>
 </table></div>
-<p class="note">Mean AP over six cross-center directions and three seeds, on the target test splits.
-Seven forward passes of the same frozen detector, no training and no source images. On the heart this
-closes 61 percent of the gap to in-domain accuracy, where the best single-view parameter-adaptive
-baseline closes 5 percent.</p>
+<p class="note">Mean AP over six transfer directions and three seeds. TAC uses seven passes of a frozen
+detector with adaptive scale spacing. On Heart-4CC with Faster R-CNN, the single-pass source and
+in-domain detectors reach 46.99 and 60.52 AP. One output at an annotation-derived scale recovers
+38% of that gap. Seven-pass TAC recovers 61% against the same single-pass reference.</p>
 
 <div class="foot">
-  <p>Code, experiment runners and the analyses behind every reported number:
+  <p>Code, experiment runners and result scripts are available at
   <a href="https://github.com/lpc-97/tac-fetal-ultrasound">github.com/lpc-97/tac-fetal-ultrasound</a>.
   The implementation extends <a href="https://github.com/facebookresearch/adaptive_teacher">Adaptive
   Teacher</a> and is released on the same non-commercial terms; see <code>NOTICE</code>.</p>
@@ -1287,7 +1286,7 @@ Scene.prototype.pause = function(){
   var RT = ANI.results_table, html = '';
   for (var r = 0; r < RT.length; r++){
     html += '<tr><td>' + RT[r].setting + '</td><td>' + RT[r].source.toFixed(2) + '</td><td><b>' +
-      RT[r].tac7.toFixed(2) + '</b></td><td>+' + RT[r].gain.toFixed(2) + '</td></tr>';
+      RT[r].tac7.toFixed(2) + '</b></td></tr>';
   }
   document.querySelector('#res tbody').innerHTML = html;
 })();

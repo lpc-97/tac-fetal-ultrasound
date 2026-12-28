@@ -3,28 +3,50 @@
 Reference implementation and analysis code for *Cross-domain ultrasound structure detection
 through anatomy-guided nuisance inference and uncertainty-aware evidence fusion*.
 
-TAC adapts a frozen anatomical structure detector online, one unlabeled image at a time, without
-access to source images. It infers the apparent anatomical scale of each test image and corrects it
-before any prediction is fused. Three modules act in sequence:
+TAC rescales each incoming ultrasound frame with a frozen detector. In addition to the model,
+the source site supplies class size and layout statistics and a reference resolution selected
+on source validation data. Inference uses no source images or labeled target frames.
 
-* **ANI**, anatomical nuisance inference: every first-pass detection is treated either as a true
-  structure whose log-size has been displaced by one unknown per-image factor, or as an uninformative
-  false positive. These votes are fused with a source-domain prior over structure sizes by three
-  expectation-maximization alternations of closed-form updates, which return the factor and the spread
-  of a Gaussian surrogate for its posterior.
-* **UVA**, uncertainty-guided view acquisition: further canonicalized views are placed at the
-  Gauss-Hermite nodes of that surrogate, and acquired only where the surrogate spread is wide.
-* **SDF**, structure-aware decision fusion: the boxes of all views are merged by weighted boxes fusion
-  and resolved into one detection per structure under a pairwise anatomical layout prior, by iterated
-  conditional modes. An optional second round re-runs ANI on the canonicalized view.
+* Anatomical nuisance inference (ANI) estimates a common scale and its spread from the initial boxes.
+* Uncertainty-guided view acquisition (UVA) evaluates the inferred scale and two neighboring
+  scales with and without a flip. The full method always uses seven passes including the first
+  pass. A separate gating experiment varies the number of passes.
+* Structure-aware decision fusion (SDF) maps boxes back to the original frame, combines them by
+  weighted boxes fusion (WBF) and discounts unassigned boxes using a layout prior.
+  The prior allows multiple instances when the source annotations contain them.
 
-Nothing is trained, the detector is never updated, and the only information that leaves the source site
-is a few hundred Gaussian statistics over structure sizes and relative positions.
+## Results
+
+The [current tables and plots](paper_figures/current/) can be regenerated from the included
+aggregate results on a CPU. No ultrasound images, checkpoints or Detectron2 installation are
+needed to reproduce these summaries. AP is the mean over six transfer directions per seed,
+reported as mean ± population standard deviation across three seeds.
+
+| Setting | Source AP | Strongest baseline AP | TAC AP | TAC AP50 |
+| --- | ---: | ---: | ---: | ---: |
+| Heart-4CC, Faster R-CNN | 46.99 | WBF + re-scoring 53.63 | **55.21 ± 0.15** | 89.98 |
+| Heart-4CC, RetinaNet | 42.24 | WBF + re-scoring 49.10 | **52.34 ± 0.03** | 87.78 |
+| Abdomen, Faster R-CNN | 64.25 | CoTTA-det 69.51 | **70.02 ± 0.34** | 90.75 |
+| Spine, Faster R-CNN | 54.68 | CoTTA-det 57.42 | **58.38 ± 0.25** | 92.27 |
+
+| Configuration | Runner key | Passes per frame | Use |
+| --- | --- | ---: | --- |
+| TAC | `u7_k17` | 7 | Main comparisons, adaptive spacing |
+| TAC-Lite | `tac` | 3 | First pass and the central pair |
+| TAC-Refine | `tac_rounds2` or `tacr2` | 3 or 5 | Conditional refinement, composition and examples |
+| Fixed spacing | `tac_v7` | 7 | Control with multipliers 0.85 and 1.15 |
+
+The cardiac Faster R-CNN composition experiment uses TAC-Refine scales. CoTTA-det on these
+inputs reaches 56.19 AP with 18 teacher passes and backpropagation per frame, in addition to
+scale estimation. The measured 0.51 s/frame and 6.2 GiB describe the seven-pass **fixed-spacing**
+control on c1 → c2. The adaptive configuration was outside that timing run.
 
 ## Interactive walkthrough
 
-<https://lpc-97.github.io/tac-fetal-ultrasound/> opens with the whole method played out on one real
-frame, in five beats:
+<https://lpc-97.github.io/tac-fetal-ultrasound/> opens with the scale correction on one real
+frame using TAC-Refine. The demo uses a score threshold of 0.3 and class-matched IoU of at least 0.5.
+The paper displays boxes at 0.5. In the first cardiac example this yields five matches in the paper
+and seven in the demo.
 
 1. **Look once.** The frozen detector returns nine boxes, and not one of them lands on a structure.
 2. **Compare.** Each box claims a structure, and the source prior says how large that structure
@@ -58,7 +80,7 @@ and the datasets themselves are not redistributed.
 
 ## What this repository contains
 
-This is **not a standalone package**. TAC is implemented as an addition to the
+The model runners require additional files. TAC is implemented as an addition to the
 [Adaptive Teacher](https://github.com/facebookresearch/adaptive_teacher) detection codebase, and the
 files below are meant to be dropped into a clone of it. See `NOTICE` for attribution and licensing.
 
@@ -81,11 +103,11 @@ tools/anat_prior.py                   estimation of the source size and layout p
 configs/canon_config_keys.py.in       the SEMISUPNET.CANON keys to add to adapteacher/config.py
 configs/od_r50fpn_retinanet_FZ.yaml   the one-stage detector configuration
 runners/                              evaluation and experiment launchers
-analysis/                             every analysis behind a number in the paper, and the two
+analysis/                             evaluation scripts and the two
                                       provenance audits (run configuration, data leakage)
-paper_figures/                        the table and figure generators
-paper_figures/tables/                 the generated table bodies and the numbers they quote
-paper_figures/out/                    the figures as they appear in the paper (PDF and PNG)
+paper_figures/current/                current result generators and aggregate data
+paper_figures/tables/                 earlier table exports
+paper_figures/out/                    earlier figure exports
 ```
 
 ## Installation
@@ -115,31 +137,27 @@ directory holding `datasets/`, `output/` and `results/`; it defaults to the curr
    calibrated afterwards: the seed-42 source model is evaluated on its own validation split at short
    edges of 300 to 1200 px (500 to 1200 px for RetinaNet, abdomen and spine), and the best scale is
    stored in the same JSON as `indomain_best_scale`. Without that key the runner uses 800 px.
-3. **Run TAC and the ablations.** `runners/run_canon.sh` dispatches every configuration reported in the
-   paper by name: `tac` is TAC-3, `u7_k17` is TAC-7 (the quadrature bracket), `tacr2` is TAC-3 with
-   two rounds, and `tac_v7` is the fixed-bracket control. For example
+3. **Run TAC and the ablations.** Use the keys in the configuration table above. To include
+   the factor dump used for composition, run
 
    ```bash
-   VARIANTS="tac u7_k17 tacr2" SPLIT=test SEED=42 GPU=0 bash runners/run_canon.sh
+   VARIANTS="u7_k17 tac tacr2 tac_v7" SPLIT=test SEED=42 GPU=0 bash runners/run_canon.sh
    ```
 
    `runners/launch_utest.sh` queues the uncertainty-aware variants over seeds and directions.
 4. **Baselines.** `runners/run_baselines.sh` runs the test-time adaptation baselines with the
    configuration search described in the paper; `runners/run_compose.sh` runs them on the canonicalized
    input.
-5. **Analysis and tables.** The scripts in `analysis/` each write a JSON under `output/analysis/`. The
-   generators in `paper_figures/` read those summaries from the dated paths set at the top of
-   `paper_figures/tabdata.py`, `pubstyle.py` and `gen_gap_numbers.py` (under `$TAC_ROOT/results/`), so
-   copy or link the analysis outputs there first; the outputs of the released run are kept in
-   `paper_figures/tables/` and `paper_figures/out/`. The overview and the two
-   schematics (`fig1_teaser`, `fig2_overview`, `fig_ani`, `fig_sdf`) are vector drawings and are kept as outputs only.
-   Point `TAC_ROOT` at the project root first:
+5. **Rebuild the metrics and charts from aggregate data.** From the repository root run
 
    ```bash
-   TAC_ROOT=/path/to/project python paper_figures/gen_tables_reviewer.py
+   python paper_figures/current/tables.py
+   python paper_figures/current/plots.py
    ```
 
-   Every number quoted in the paper is read from one of those JSON files; none is typed by hand.
+   See the [result guide](paper_figures/current/) for dependencies and the mapping of plots to
+   experiments. The older scripts directly under `paper_figures/` depend on the original analysis
+   tree and use historical names. Use `current/` for the results above.
 
 ## Data
 
