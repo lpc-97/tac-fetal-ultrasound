@@ -255,11 +255,9 @@ def cost():
             if key in ["tac_rounds2", "heatmap18"]
             else f"{r['passes']:g}"
         )
-        if key == "u7_k17":
-            assert "seconds_per_frame" not in r and "peak_GiB" not in r
-            timing = ["--", "--"]
-        else:
-            timing = [f"{r['seconds_per_frame']:.2f}", f"{r['peak_GiB']:.1f}"]
+        if r["seconds_per_frame"] <= 0 or r["peak_GiB"] <= 0:
+            raise ValueError(f"Invalid profiling result for {key}")
+        timing = [f"{r['seconds_per_frame']:.2f}", f"{r['peak_GiB']:.1f}"]
         yield line([label, passes, f"{mean(r['AP_by_seed']):.2f}"] + timing)
 
 

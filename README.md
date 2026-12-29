@@ -38,8 +38,9 @@ reported as mean ± population standard deviation across three seeds.
 
 The cardiac Faster R-CNN composition experiment uses TAC-Refine scales. CoTTA-det on these
 inputs reaches 56.19 AP with 18 teacher passes and backpropagation per frame, in addition to
-scale estimation. The measured 0.51 s/frame and 6.2 GiB describe the seven-pass **fixed-spacing**
-control on c1 → c2. The adaptive configuration was outside that timing run.
+scale estimation. On 235 c1 → c2 test frames with seed 42 and batch size one, TAC and the
+seven-pass fixed-spacing control both averaged 0.52 s/frame on the same RTX A6000.
+Peak allocated GPU memory was 6.8 GiB for TAC and 6.2 GiB for the control.
 
 ## Interactive walkthrough
 

@@ -23,7 +23,9 @@ or image examples. No image files are required here.
 * `controls.json` stores the original and canonical inputs in that order for each method in
   the composition experiment. Its cardiac controls also include the fusion and pass-count
   ablations. Time and peak memory refer only to c1→c2, seed 42, batch size one on an RTX A6000.
-  The timing run labeled `tac7` in the original analysis was the fixed-spacing control.
+  Fixed and adaptive spacing were timed consecutively on the same GPU with the same
+  checkpoint and 235 frames. Each time is the evaluation time divided by the frame count.
+  Peak memory is the maximum allocated by PyTorch, in GiB. It excludes unused cached blocks.
 * `diagnostics.json` stores aggregate strata for the scale, feature pyramid and structure
   plots. The first panel of Figure 4 uses one output after two passes and a separate
   three-view experiment. The labels control uses the annotation-derived scale.
