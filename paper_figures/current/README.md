@@ -10,13 +10,15 @@ python paper_figures/current/plots.py
 
 Both scripts accept `--out PATH` and default to `paper_figures/current/generated/`.
 The first writes a CSV summary and the LaTeX row bodies for Tables 3–8. The second writes
-PDF and PNG versions of the four quantitative figures. Figures 1, 2 and 7 are schematics
+vector PDFs and 400 dpi PNGs of the four quantitative figures. Figures 1, 2 and 7 are schematics
 or image examples. No image files are required here.
+Plots use Times New Roman if installed and fall back to Liberation Serif or STIXGeneral.
 
 ## Inputs
 
 * `detectors.json` stores AP for seeds 42, 43 and 44, in that order. Each entry is already
-  averaged over six directed transfers. AP50 is averaged over all 18 evaluations. Direction
+  averaged over six directed transfers. The error bars in Figure 3 show the population
+  standard deviation of those three AP values. AP50 is averaged over all 18 evaluations. Direction
   means for Table 3 follow c1→c2, c1→c3, c2→c1, c2→c3, c3→c1 and c3→c2.
   T3A uses the setting selected on validation data for each direction. In-domain references
   use the target-trained source detector with one pass.
@@ -31,7 +33,10 @@ or image examples. No image files are required here.
   three-view experiment. The labels control uses the annotation-derived scale.
   The two subgroup panels use source, stream median, TAC-Lite and annotation-derived scale,
   in that order. A direction and seed contribute to subgroup AP with at least five frames.
-  Figure 5 gives P2–P5 percentages for source, target and rescaled target. Figure 6 stores
+  Figure 5 gives P2–P5 percentages for source, target and rescaled target. Its lower
+  panels use the mean percentages of frames in 32 log-spaced bins from 0.25 to 4.
+  Each seed contributes one distribution of TAC-Refine factors per transfer direction.
+  The vertical reference line marks a factor of one. Figure 6 stores
   source, T3A, re-scored WBF and TAC-Refine AP in each anatomical category.
 
 ## Reading the results
