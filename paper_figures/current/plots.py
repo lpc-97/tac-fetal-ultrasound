@@ -137,7 +137,7 @@ panel(ax, "a", "Scale selection")
 key(fig, [symbol("One output", "o", ink, 5, "white"), symbol("Three fused", "o", ink, 5)],
     2, .19, .025, .88)
 for j, (field, labs, title, xlabel) in enumerate([
-        ("shift", [r"$\leq$1.25", "1.25–1.6", "1.6–2", ">2"], "Scale change", "Correction factor"),
+        ("shift", ["<1.25", "1.25–1.6", "1.6–2", r"$\geq$2"], "Scale change", "Correction factor"),
         ("ndet", ["1–2", "3–5", ">5"], "First-pass candidates", "Number of boxes")]):
     ax = axes[j+1]
     vals = np.array(list(f[field].values()))
