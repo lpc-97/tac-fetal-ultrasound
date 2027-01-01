@@ -1,10 +1,10 @@
-# Anatomy-structured re-scoring of fused detections (v0.1, 2026-09-11).
-# The 4-chamber view contains a fixed set of structures (one box each, ribs up to two). Given fused candidate boxes
-# (from WBF / heatmap fusion over views), pick one candidate per structure that jointly maximises
-#     sum_k score(x_k) + lam * mean_{k<l} plaus(x_k, x_l)
-# where plaus is the source-domain layout prior (pair log-density, squashed to [0,1] via the prior's percentiles).
-# Chosen candidates keep their score; competing candidates of the same structure are down-weighted by gamma.
-# Solved by iterated conditional modes from the top-scoring initialisation (9 variables, few candidates each).
+# Structure-aware re-scoring of fused detections.
+# Each structure class k has n_k slots, the largest per-frame count of that class in the source annotations. Given
+# fused candidate boxes (from WBF / heatmap fusion over views), each slot takes at most one candidate, chosen to maximise
+#     score(x) + lam * mean over the other assigned boxes x' of plaus(x, x')
+# where plaus is the source-domain layout prior (pair log-density, squashed to [0,1] via the prior's 5th percentile).
+# Assigned candidates keep their score; unassigned candidates are down-weighted by gamma.
+# Solved by iterated conditional modes from the top-scoring initialisation (at most 5 sweeps, few candidates per slot).
 import math
 
 import numpy as np
@@ -40,7 +40,7 @@ class AnatRescorer:
         boxes = inst.pred_boxes.tensor.cpu().numpy(); scores = inst.scores.cpu().numpy(); cls = inst.pred_classes.cpu().numpy()
         cxcywh = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, max(b[2] - b[0], 1e-3), max(b[3] - b[1], 1e-3)) for b in boxes]
         K = self.p.K
-        # candidates per structure (top max_cand by score); structures with max_count 2 (ribs) get 2 slots
+        # candidates per structure (top max_cand by score); a class with max_count n gets n slots
         slots = []  # list of (class, candidate indices)
         for k in range(K):
             idx = [i for i in np.argsort(-scores) if cls[i] == k and scores[i] >= self.min_score][: self.max_cand]
@@ -52,7 +52,7 @@ class AnatRescorer:
             return inst
         # assignment state: chosen candidate index per slot (or -1 = absent)
         state = [s[1][0] for s in slots]
-        # ribs: second slot takes the 2nd candidate if available
+        # initialisation: the j-th slot of a class takes its j-th ranked candidate if available
         seen = {}
         for j, (k, idx) in enumerate(slots):
             seen.setdefault(k, 0)

@@ -1,6 +1,6 @@
 # Second detector: RetinaNet R50-FPN (detectron2 0.5 stock RetinaNet wrapped as RetinaNetTTA), FrozenBN backbone,
-# same data / schedule as the Faster R-CNN source models (od_res50fpn_source_FZ.yaml + train_fz_source.sh):
-# ImageNet MSRA R-50, FREEZE_AT 2, AMP, bs 8, 10k iters, warm-up 1000, wd 1e-4, eval every 1000 iters on VAL.
+# same data and number of epochs as the Faster R-CNN source models (bs 8, lr 0.01, 10k iters) at half the batch size:
+# ImageNet MSRA R-50, FREEZE_AT 2, AMP, bs 4, lr 0.005, 20k iters, warm-up 1000, wd 1e-4, eval every 2000 iters on VAL.
 MODEL:
   META_ARCHITECTURE: "RetinaNetTTA"
   WEIGHTS: "detectron2://ImageNetPretrained/MSRA/R-50.pkl"
@@ -29,17 +29,17 @@ DATASETS:
 SOLVER:
   AMP:
     ENABLED: True
-  IMS_PER_BATCH: 8
-  BASE_LR: 0.01
-  MAX_ITER: 10000
-  STEPS: (7000, 9000)
+  IMS_PER_BATCH: 4
+  BASE_LR: 0.005
+  MAX_ITER: 20000
+  STEPS: (14000, 18000)
   WARMUP_ITERS: 1000
   WEIGHT_DECAY: 0.0001
-  CHECKPOINT_PERIOD: 2500
+  CHECKPOINT_PERIOD: 5000
 SEMISUPNET:
   Trainer: baseline
 TEST:
-  EVAL_PERIOD: 1000
+  EVAL_PERIOD: 2000
 INPUT:
   FORMAT: "RGB"
   MIN_SIZE_TRAIN: (800,)

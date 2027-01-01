@@ -1,10 +1,14 @@
-# Test-time Anatomical Canonicalisation (TAC, v0.4, 2026-09-13) — probabilistic version of the size-normalisation
-# recipe (method_design.md §3). Per test image: pass 1 at the calibrated reference scale s0 -> MAP estimate of the
-# image-level geometric nuisance theta = (u = log scale factor, v = log aspect factor) by IRLS under per-structure
-# canonical log-size / log-aspect Gaussians (source train stats), a confidence-weighted inlier/outlier mixture and a
-# shrinkage prior N(0, sigma_u^2) -> pass 2 on the canonicalised (anisotropically resized) image (+flip) -> WBF fusion of
-# all views -> structure-assignment MAP (unary score + size term + pairwise layout prior, ICM) that re-scores
-# competitors. Optional second round: re-estimate theta from the assigned boxes and re-run if it moved.
+# Test-time Anatomical Canonicalization (TAC). Per test frame, with a frozen detector:
+#   1. first pass at the calibrated reference short edge s0 (indomain_best_scale of the source prior);
+#   2. ANI: MAP estimate of the common log scale factor u and its posterior spread from the first-pass boxes, by
+#      IRLS under per-structure log-size Gaussians (source train stats), a confidence-weighted inlier/outlier
+#      mixture and a shrinkage prior N(0, sigma_u^2);
+#   3. UVA: views at the estimated scale and at two neighboring scales placed from the spread, each with its
+#      horizontal flip (ADAPT). With ROUNDS = 2 the scale is re-estimated from the detections of the corrected
+#      view and, if it moved, a view at the refined scale and its flip are added (TAC-Refine);
+#   4. SDF: boxes are mapped back to the original frame, merged by WBF over all views and re-scored by the
+#      structure assignment under the pairwise layout prior (anat_fusion.py, ICM).
+# The log aspect factor v is estimated only when ASPECT is set (off by default).
 # Zero learnable parameters; only source-domain statistics.
 import json
 import logging

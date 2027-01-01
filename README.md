@@ -129,15 +129,16 @@ directory holding `datasets/`, `output/` and `results/`; it defaults to the curr
 ## Reproducing the experiments
 
 1. **Source detectors.** The frozen-BatchNorm Faster R-CNN models use batch 8, 10k iterations and
-   learning rate 0.01. The RetinaNet models use `configs/od_r50fpn_retinanet_FZ.yaml` with the schedule
-   of the paper passed on the command line: `SOLVER.IMS_PER_BATCH 4 SOLVER.BASE_LR 0.005
-   SOLVER.MAX_ITER 20000 SOLVER.STEPS "(14000, 18000)"`. `runners/eval_fz_seeds.sh` and
-   `runners/eval_rt_seeds.sh` evaluate the trained models for seeds 42, 43 and 44.
+   learning rate 0.01. The RetinaNet models use `configs/od_r50fpn_retinanet_FZ.yaml`, which holds the
+   schedule of the paper: batch 4, 20k iterations and learning rate 0.005, with steps at 14k and 18k.
+   `runners/eval_fz_seeds.sh` and `runners/eval_rt_seeds.sh` evaluate the trained models for seeds
+   42, 43 and 44.
 2. **Estimate the source priors.** `tools/anat_prior.py` writes one JSON per source domain, holding the
    per-structure log-size Gaussians and the pairwise layout Gaussians. The reference scale is
    calibrated afterwards: the seed-42 source model is evaluated on its own validation split at short
-   edges of 300 to 1200 px (500 to 1200 px for RetinaNet, abdomen and spine), and the best scale is
-   stored in the same JSON as `indomain_best_scale`. Without that key the runner uses 800 px.
+   edges of 300 to 1000 px in steps of 100 and at 1200 px (from 500 px for RetinaNet, abdomen and
+   spine), and the best scale is stored in the same JSON as `indomain_best_scale`. Without that key
+   the runner uses 800 px.
 3. **Run TAC and the ablations.** Use the keys in the configuration table above. To include
    the factor dump used for composition, run
 
